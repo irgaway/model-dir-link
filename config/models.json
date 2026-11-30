@@ -1,0 +1,8 @@
+{
+  "cache_root": "~/.cache/model-link",
+  "models": [
+    {"name": "llama-7b", "source": "~/models/llama-7b", "target": "llama-7b"},
+    {"name": "bert-base", "source": "~/models/bert-base", "target": "bert-base"},
+    {"name": "clip-vit", "source": "~/models/clip-vit", "target": "clip-vit"}
+  ]
+}
