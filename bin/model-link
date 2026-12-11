@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -u
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+ROOT_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=../lib/linklib.sh
+. "$ROOT_DIR/lib/linklib.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: bin/model-link [options]
+
+Link model directories into a stable cache path.
+
+Options:
+  --config PATH   JSON config (default: config/models.json)
+  --cache PATH    override cache root
+  --dry-run       print planned links without changing files
+  --check         verify links only
+  --list          print configured models
+  --force         replace stale symlinks
+  -h, --help      show this help
+EOF
+}
+
+CONFIG="$ROOT_DIR/config/models.json"
+CACHE_OVERRIDE=""
+MODE="link"
+FORCE="0"
+DRY_RUN="0"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --config)
+      [ "$#" -ge 2 ] || die "missing value for --config"
+      CONFIG="$2"
+      shift 2
+      ;;
+    --cache)
+      [ "$#" -ge 2 ] || die "missing value for --cache"
+      CACHE_OVERRIDE="$2"
+      shift 2
+      ;;
+    --dry-run) DRY_RUN="1"; shift ;;
+    --check) MODE="check"; shift ;;
+    --list) MODE="list"; shift ;;
+    --force) FORCE="1"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown option: $1" ;;
+  esac
+done
+
+[ -f "$CONFIG" ] || die "config not found: $CONFIG"
+CACHE="$(cache_root "$CONFIG")"
+if [ -n "$CACHE_OVERRIDE" ]; then
+  CACHE="$(expand_path "$CACHE_OVERRIDE")"
+fi
+
+entries="$(read_config "$CONFIG")" || exit 1
+[ -n "$entries" ] || die "no models configured"
+
+if [ "$MODE" = "list" ]; then
+  while IFS=$'\t' read -r name source target; do
+    [ -n "$name" ] || continue
+    list_model "$name" "$source" "$target"
+  done <<EOF
+$entries
+EOF
+  exit 0
+fi
+
+while IFS=$'\t' read -r name source target; do
+  [ -n "$name" ] || continue
+  if [ "$MODE" = "check" ]; then
+    check_model "$name" "$source" "$target" "$CACHE"
+  else
+    link_model "$name" "$source" "$target" "$CACHE" "$FORCE" "$DRY_RUN"
+  fi
+done <<EOF
+$entries
+EOF
